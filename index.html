@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta name="author" content="Dennis">
+    <meta name="description" content="Expense Tracker Application">
+
+    <title>Expense Tracker</title>
+    <link href="vendor/bootstrap/css/bootstrap.css" rel="stylesheet">
+    <link href="vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container-fluid">
+            <a href="#">
+                <img src="images/give-money.png" class="img-fluid" alt="logo" width="35">
+            </a>
+            <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar">
+                <li class="bi-bi-list"></li>
+            </button>
+            <div class="collapse navbar-collapse" id="navbar">
+                <div class="navbar-nav ms-auto">
+                    Home
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <div class="d-flex">
+            <div class="ms-auto">
+                <button type="button" class="btn btn-outline-primary" onclick="showExpensemodal()">Add Expense</button>
+            </div>
+        </div>
+        <div class="d-flex mt-2">
+            <div class="me-4">
+                <label class="text-success"><b>Total Spent</b></label>
+                <b id="totalSpent">1500</b>
+            </div>
+            <div>
+                <label class="text-primary"><b>Items</b></label>
+                <b id="totalCount">0</b>
+            </div>
+        </div>
+    </div>
+
+    <div class="container py-5 px-5">
+        <div class="d-flex justify-content-center">
+            <div class="col-sm-12 col-md-12 col-lg-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div id="filterContainer" class="mb-3 d-flex gap-2 flex-wrap align-items-center"></div>
+                        <table class="table">
+                            <thead class="text-center">
+                                <th>#</th>
+                                <th>Description</th>
+                                <th>Date</th>
+                                <th>Spent Amount</th>
+                                <th>Action</th>
+                            </thead>
+                            <tbody id="expenseTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addExpenseModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+        aria-labelledby="addExpenseModal" aria-hidden="true">
+        <form id="addExpenseForm">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="addExpenseModallable">Add Expense</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-1">
+                            <label for="addExpenseDescription" class="form-label">Description</label>
+                            <textarea class="form-control" id="addExpenseDescription" name="addExpenseDescription"
+                                rows="3" placeholder="Add Your Expense Description"></textarea>
+                        </div>
+
+                        <div class="mb-1">
+                            <label for="addExpenseExpenditureDate" class="form-label">Expenditure Date</label>
+                            <input type="date" class="form-control" id="addExpenseExpenditureDate"
+                                name="addExpenseExpenditureDate" placeholder="Add Your Expenditure Date">
+                        </div>
+
+                        <div class="mb-1">
+                            <label for="addExpenseSpentAmount" class="form-label">Spent Amount</label>
+                            <input type="text" class="form-control" id="addExpenseSpentAmount"
+                                name="addExpenseSpentAmount" placeholder="Add Your Spent Amount">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="SaveExpense()">Add Expense</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script src="vendor/jquery/jquery.min.js"></script>
+    <script src="vendor/popper/popper.js"></script>
+    <script src="vendor/bootstrap/js/bootstrap.js"></script>
+    <script>
+        $(document).ready(function () {
+            initFilterUI();
+            createTableFromJSON();
+            $("#addExpenseForm").on('submit', function (e) {
+                e.preventDefault();
+                SaveExpense();
+            });
+            $('#addExpenseModal').on('shown.bs.modal', function () {
+                $('#addExpenseDescription').trigger('focus');
+            });
+        });
+
+        function showExpensemodal() {
+            $("#addExpenseForm")[0].reset();
+            $("#addExpenseModal").modal('show');
+        }
+
+        function SaveExpense() {
+            if (document.activeElement) {
+                document.activeElement.blur();
+            }
+            var desc = $('#addExpenseDescription').val().trim();
+            var date = $('#addExpenseExpenditureDate').val();
+            var amountRaw = $('#addExpenseSpentAmount').val().trim();
+            if (desc === '') {
+                alert('Please enter a description.');
+                $('#addExpenseDescription').focus();
+                return;
+            }
+            if (amountRaw === '' || isNaN(Number(amountRaw))) {
+                alert('Please enter a valid numeric amount.');
+                $('#addExpenseSpentAmount').focus();
+                return;
+            }
+            var amount = Number(amountRaw);
+            var storedDate = date || (new Date()).toISOString().slice(0, 10);
+            var expenseObject = {
+                id: Date.now(),
+                Description: desc,
+                Date: storedDate,
+                SpentAmount: amount
+            };
+            var storageArr = [];
+            var storageRaw = localStorage.getItem('expenseStorage');
+            if (storageRaw) {
+                try {
+                    var parsed = JSON.parse(storageRaw);
+                    if (Array.isArray(parsed)) storageArr = parsed;
+                } catch (e) {
+                    storageArr = [];
+                }
+            }
+            storageArr.push(expenseObject);
+            localStorage.setItem('expenseStorage', JSON.stringify(storageArr));
+            createTableFromJSON();
+            $("#addExpenseForm")[0].reset();
+            $("#addExpenseModal").modal('hide');
+        }
+
+        function createTableFromJSON(filter) {
+            var storageArr = [];
+            var raw = localStorage.getItem('expenseStorage');
+            var html = '';
+            if (raw) {
+                try {
+                    storageArr = JSON.parse(raw);
+                    if (!Array.isArray(storageArr)) storageArr = [];
+                } catch (e) {
+                    storageArr = [];
+                }
+            }
+            var filtered = applyFilter(storageArr, filter);
+            if (filtered.length === 0) {
+                html = '<tr><td colspan="5">No Expense Details Added Yet</td></tr>';
+                $("#expenseTableBody").html(html);
+                $("#totalSpent").text('0');
+                $("#totalCount").text('0');
+                return;
+            }
+            var total = 0;
+            for (var i = 0; i < filtered.length; i++) {
+                var item = filtered[i];
+                var desc = item.Description || '';
+                var dateVal = item.Date || '';
+                var formattedDate = '';
+                try {
+                    formattedDate = dateVal ? (new Date(dateVal)).toLocaleDateString() : '';
+                } catch (e) {
+                    formattedDate = dateVal;
+                }
+                var amt = Number(item.SpentAmount || 0);
+                total += amt;
+                html += '<tr>'
+                    + '<td>' + (i + 1) + '</td>'
+                    + '<td>' + escapeHtml(desc) + '</td>'
+                    + '<td>' + escapeHtml(formattedDate) + '</td>'
+                    + '<td>' + escapeHtml(amt.toString()) + '</td>'
+                    + '<td><button class="btn btn-sm btn-danger" onclick="deleteExpense(' + item.id + ')">Delete</button></td>'
+                    + '</tr>';
+            }
+            $("#expenseTableBody").html(html);
+            $("#totalSpent").text(total);
+            $("#totalCount").text(filtered.length);
+        }
+
+        function deleteExpense(id) {
+            if (!confirm('Delete this expense?')) return;
+            var raw = localStorage.getItem('expenseStorage');
+            if (!raw) return;
+            try {
+                var arr = JSON.parse(raw);
+                if (!Array.isArray(arr)) arr = [];
+            } catch (e) {
+                arr = [];
+            }
+            var newArr = arr.filter(function (it) { return it.id !== id; });
+            localStorage.setItem('expenseStorage', JSON.stringify(newArr));
+            var currentFilter = readFilterValues();
+            createTableFromJSON(currentFilter);
+        }
+
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        }
+
+        function initFilterUI() {
+            var container = $('#filterContainer');
+            var html = ''
+                + '<div class="d-flex gap-2 flex-wrap align-items-center">'
+                + '<label class="mb-0">From</label>'
+                + '<input type="date" id="filterFrom" class="form-control form-control-sm" />'
+                + '<label class="mb-0">To</label>'
+                + '<input type="date" id="filterTo" class="form-control form-control-sm" />'
+                + '<button id="applyFilterBtn" class="btn btn-sm btn-primary">Apply</button>'
+                + '<button id="clearFilterBtn" class="btn btn-sm btn-outline-secondary">Clear</button>'
+                + '</div>';
+            container.html(html);
+            $('#applyFilterBtn').on('click', function () {
+                var filter = readFilterValues();
+                createTableFromJSON(filter);
+            });
+            $('#clearFilterBtn').on('click', function () {
+                $('#filterFrom').val('');
+                $('#filterTo').val('');
+                createTableFromJSON();
+            });
+        }
+
+        function readFilterValues() {
+            var from = $('#filterFrom').val();
+            var to = $('#filterTo').val();
+            var filter = {};
+            if (from) filter.from = from;
+            if (to) filter.to = to;
+            return filter;
+        }
+
+        function applyFilter(arr, filter) {
+            if (!filter || (Object.keys(filter).length === 0)) return arr;
+            var from = filter.from ? new Date(filter.from) : null;
+            var to = filter.to ? new Date(filter.to) : null;
+            if (from) from.setHours(0, 0, 0, 0);
+            if (to) to.setHours(23, 59, 59, 999);
+            return arr.filter(function (it) {
+                if (!it.Date) return false;
+                try {
+                    var d = new Date(it.Date);
+                    if (isNaN(d.getTime())) return false;
+                    if (from && d < from) return false;
+                    if (to && d > to) return false;
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
